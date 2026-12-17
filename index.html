@@ -67,7 +67,7 @@ import {getAuth,onAuthStateChanged,signInAnonymously} from "https://www.gstatic.
 import {getFirestore,doc,getDoc,setDoc,deleteDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== À REMPLIR : Console Firebase > Paramètres du projet > Vos applications (Web) ====== */
-const firebaseConfig={apiKey:"AIzaSyCbe7f_YXUfU71PQopYleeiu5Uqr2EaMxw",authDomain:"denonce-ton-voisin.firebaseapp.com",projectId:"denonce-ton-voisin",appId:"1:189079419153:web:5ba5fa59415abbd489b4b0"};
+const firebaseConfig={apiKey:"",authDomain:"",projectId:"",appId:""};
 
 const $=s=>document.querySelector(s);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -92,8 +92,8 @@ const names={};let started=false,lastPending=0,granting=false;
 onAuthStateChanged(auth,async u=>{if(!u){await signInAnonymously(auth);return}uid=u.uid;if(!started){started=true;await init()}});
 
 async function init(){
-  isAdmin=(await getDoc(doc(db,"admins",uid)).catch(()=>null))?.exists()||false;
   const reg=await getDoc(doc(db,"users",uid)).catch(()=>null);
+  isAdmin=!!(reg&&reg.exists()&&reg.data().admin===true);
   if(!reg||!reg.exists())return renderRegister();
   const p=await getDoc(doc(db,"profiles",uid)).catch(()=>null);
   profile=p&&p.exists()?p.data():null;
