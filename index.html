@@ -191,6 +191,24 @@ async function sit(z,k){
   b.set(doc(db,"slots",today+"_"+uid),{uid,day:today,presenceId:id});
   try{await b.commit()}catch(e){toast("Impossible : place prise entre-temps ou accès non validé.")}
 }
+async function freeSeat(z,k){
+  const id=pid(z,k),o=D.presence[id];if(!o)return;
+  const b=writeBatch(db);b.delete(doc(db,"presence",id));b.delete(doc(db,"slots",o.day+"_"+o.uid));
+  try{await b.commit();toast("Place libérée.")}catch(e){toast("Refusé : republie les règles Firestore.")}
+}
+async function freeAll(){
+  const list=Object.entries(D.presence).filter(([,p])=>p.day===today);
+  if(!list.length)return toast("Aucune place occupée aujourd’hui.");
+  if(!confirm("Libérer les "+list.length+" places occupées aujourd’hui, tous plateaux confondus ?"))return;
+  try{
+    for(let i=0;i<list.length;i+=200){
+      const b=writeBatch(db);
+      list.slice(i,i+200).forEach(([id,p])=>{b.delete(doc(db,"presence",id));b.delete(doc(db,"slots",p.day+"_"+p.uid))});
+      await b.commit();
+    }
+    toast("Toutes les places sont libérées.");
+  }catch(e){toast("Échec partiel ou refusé : republie les règles Firestore.")}
+}
 async function stand(){if(!D.slot)return;const b=writeBatch(db);b.delete(doc(db,"presence",D.slot.presenceId));b.delete(doc(db,"slots",today+"_"+uid));try{await b.commit()}catch(e){toast("Échec.")}}
 async function denounce(z,k,target,label){
   try{await setDoc(doc(db,"denons",safe(today+"_"+target+"_"+uid)),{uid,zone:z.id,seat:k,day:today,target,label,at:serverTimestamp()});toast("Dénonciation enregistrée.")}
@@ -231,7 +249,7 @@ function renderMain(a,locked){
   }else{
     const tabs=el("div","tabs");
     zones.forEach(z=>{const n=Object.values(D.presence).filter(p=>p.zone===z.id&&p.day===today).length;const tb=el("div","tab"+(z.id===activeId?" on":""),z.name);tb.append(el("b",null,String(n)));tb.onclick=()=>{activeId=z.id;render()};tabs.append(tb)});
-    if(isAdmin){const b=el("div","tab","Changer de plan");b.onclick=()=>$("#file").click();tabs.append(b)}
+    if(isAdmin){const b=el("div","tab","Changer de plan");b.onclick=()=>$("#file").click();tabs.append(b);const f=el("div","tab","Libérer toutes les places");f.style.color="var(--red)";f.onclick=freeAll;tabs.append(f)}
     main.append(tabs);
     const z=zones.find(x=>x.id===activeId)||zones[0],bd=el("div","board");bd.append(el("div","front","avant du plateau — "+z.name));
     for(let r=0;r<z.rows;r++){
@@ -285,7 +303,7 @@ function openSeat(z,k,lbl){
   sheet(sh=>{
     sh.append(el("h3",null,"Place "+lbl),el("div","sub",z.name));
     if(o&&o.uid===uid){sh.append(el("p",null,"Tu es installé ici."));const b=el("button",null,"Je me lève");b.onclick=()=>{stand();close()};sh.append(b)}
-    else if(o)sh.append(el("p",null,"Occupée par "+pname(o.uid)+". Impossible de prendre cette place."));
+    else if(o){sh.append(el("p",null,"Occupée par "+pname(o.uid)+". Impossible de prendre cette place."));if(isAdmin){const f=el("button","red","Libérer cette place (admin)");f.onclick=()=>{freeSeat(z,k);close()};sh.append(f)}}
     else{
       const b=el("button",D.slot?"":"red",D.slot?"Changer de place pour ici":"Je m’assois ici");b.onclick=()=>{sit(z,k);close()};sh.append(b,el("hr"));
       sh.append(el("div","sub","Place vide · qui aurait dû être là ?"));
