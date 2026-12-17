@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dénonce ton voisin</title>
+<style>
+:root{--bg:#f3efe6;--panel:#fffdf8;--ink:#1d1b17;--soft:#756f62;--line:#d9d2c0;--red:#b3261e;--red-soft:#f8e3df;--green:#2d6a4f;--green-soft:#dcefe3;--blue:#274c8f;--blue-soft:#e3eaf7;--gold:#a8741a;--mono:"JetBrains Mono",Menlo,Consolas,monospace;--sans:"Inter",-apple-system,"Segoe UI",Arial,sans-serif;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#16140f;--panel:#201d16;--ink:#f1ece0;--soft:#a29a87;--line:#38342a;--red:#ee6a5f;--red-soft:#3b1f1c;--green:#6fcf97;--green-soft:#1d3226;--blue:#8fb0f0;--blue-soft:#1f2a45;--gold:#e0b04f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--sans)}
+.app{max-width:1120px;margin:0 auto;padding:28px 20px 70px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:18px}
+.kicker{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
+h1{margin:2px 0 0;font:800 30px/1 var(--sans);letter-spacing:-.03em}h1 span{color:var(--red)}
+.who{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.pts{font:700 26px/1 var(--mono);text-align:right}.pts small{display:block;font:11px var(--mono);color:var(--soft);margin-top:3px}
+input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;width:100%}
+input:focus,select:focus{outline:2px solid var(--blue);outline-offset:1px}
+button{font:inherit;font-size:13px;padding:8px 13px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:4px;cursor:pointer}
+button:hover{border-color:var(--ink)}button.red{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button.red:disabled{opacity:.4;cursor:not-allowed}button.ok{background:var(--green);border-color:var(--green);color:#fff}
+.banner{font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:3px;border:1px solid var(--gold);color:var(--gold)}
+.banner.t3,.banner.t4{background:var(--gold);color:var(--bg)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:22px;max-width:440px;margin:40px auto}
+.card h2{margin:0 0 6px;font-size:20px}.card p{color:var(--soft);margin:0 0 14px}
+.card label{display:block;font:11px var(--mono);text-transform:uppercase;color:var(--soft);margin:12px 0 4px}
+.codebox{font:800 38px var(--mono);letter-spacing:.2em;text-align:center;padding:14px;border:2px dashed var(--green);border-radius:6px;color:var(--green);margin:12px 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:6px 11px;border:1px solid var(--line);border-radius:4px;background:var(--panel);cursor:pointer;color:var(--soft)}
+.tab.on{border-color:var(--ink);color:var(--ink);font-weight:600}.tab b{font:11px var(--mono);margin-left:6px}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;overflow-x:auto}
+.front{text-align:center;font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--soft);border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:14px}
+.row{display:flex;gap:6px;margin-bottom:6px;align-items:center}.rl{width:18px;font:11px var(--mono);color:var(--soft);text-align:right;flex:none}
+.seat{flex:none;width:58px;height:50px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;line-height:1.15;padding:3px;overflow:hidden;word-break:break-word;cursor:pointer;color:var(--soft);background:var(--bg)}
+.seat:hover{border-color:var(--ink)}.seat.void{border:1px dashed var(--line);background:transparent;cursor:default}
+.seat.mine{background:var(--green-soft);border-color:var(--green);color:var(--green);font-weight:700}
+.seat.taken{background:var(--blue-soft);border-color:var(--blue);color:var(--blue);font-weight:600}
+.seat.flag{background:var(--red-soft);border-color:var(--red);color:var(--red);font-weight:700}
+.side h2{font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px}
+.ltabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}.ltabs button{padding:5px 9px;font-size:12px}.ltabs .on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+ol.rank,ul.req{list-style:none;margin:0 0 18px;padding:0;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+ol.rank li,ul.req li{display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:none}.n{font:700 12px var(--mono);width:20px;color:var(--soft)}.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.v{font:700 13px var(--mono)}
+li.mine{background:var(--green-soft)}.empty{padding:14px;color:var(--soft)}
+.alert{border-color:var(--red)!important}.alert h2{color:var(--red)}
+.rules{margin-top:18px;font-size:12px;color:var(--soft);line-height:1.6}.rules b{color:var(--ink)}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:40px 20px;text-align:center;color:var(--soft)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+.sheet{background:var(--panel);border:1px solid var(--ink);border-radius:8px;padding:20px;width:100%;max-width:380px}
+.sheet h3{margin:0 0 4px;font-size:18px}.sub{font:11px var(--mono);color:var(--soft);margin:6px 0}
+.act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}hr{border:none;border-top:1px solid var(--line);margin:14px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:4px;z-index:30;max-width:90vw}
+footer{margin-top:24px;font:11px var(--mono);color:var(--soft);word-break:break-all}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div id="overlay"></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,updateDoc,collection,query,where,onSnapshot,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== À REMPLIR : Console Firebase > Paramètres du projet > Vos applications (Web) ====== */
+const firebaseConfig={apiKey:"AIzaSyCbe7f_YXUfU71PQopYleeiu5Uqr2EaMxw",authDomain:"denonce-ton-voisin.firebaseapp.com",projectId:"denonce-ton-voisin",appId:"1:189079419153:web:5ba5fa59415abbd489b4b0"};
+
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const safe=s=>String(s).replace(/[^\w-]/g,"_");
+const slug=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+const rowLetter=i=>{let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+const today=new Date().toLocaleDateString("sv");
+const toast=m=>{const t=el("div","toast",m);document.body.appendChild(t);setTimeout(()=>t.remove(),3500)};
+const DEFAULT_BANNERS=[{id:"t0",min:0,label:"Stagiaire"},{id:"t1",min:10,label:"Œil de lynx"},{id:"t2",min:20,label:"Balance confirmée"},{id:"t3",min:40,label:"Indic’ en chef"},{id:"t4",min:70,label:"Grand inquisiteur"}];
+let BANNERS=DEFAULT_BANNERS;
+const bcls=b=>"banner"+(b.min>=40?" t3":"");
+
+if(!firebaseConfig.apiKey){$("#app").appendChild(Object.assign(el("div","card"),{innerHTML:"<h2>Configuration manquante</h2><p>Renseignez <b>firebaseConfig</b> en haut du script (voir le guide).</p>"}))}
+else boot();
+
+function boot(){
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+let uid=null,isAdmin=false,profile=null,zones=[],activeId=null,board="score";
+const D={presence:{},denons:{},profiles:{},slot:null,code:null,req:null,pending:[]};
+const names={};let started=false,lastPending=0,granting=false;
+
+onAuthStateChanged(auth,async u=>{if(!u){await signInAnonymously(auth);return}uid=u.uid;if(!started){started=true;await init()}});
+
+async function init(){
+  isAdmin=(await getDoc(doc(db,"admins",uid)).catch(()=>null))?.exists()||false;
+  const reg=await getDoc(doc(db,"users",uid)).catch(()=>null);
+  if(!reg||!reg.exists())return renderRegister();
+  const p=await getDoc(doc(db,"profiles",uid)).catch(()=>null);
+  profile=p&&p.exists()?p.data():null;
+  if(!profile)return renderRegister();
+  listen();
+}
+
+/* ---------- inscription (nom + prénom uniques) ---------- */
+function renderRegister(){
+  const a=$("#app");a.innerHTML="";
+  const c=el("div","card");c.append(el("h2",null,"Première connexion"),el("p",null,"Ton nom et prénom sont uniques et restent privés. Seul ton pseudo est affiché."));
+  const f={};
+  [["nom","Nom"],["prenom","Prénom"],["pseudo","Pseudo affiché"]].forEach(([k,l])=>{c.append(Object.assign(el("label"),{textContent:l}));f[k]=el("input");f[k].maxLength=k==="pseudo"?20:40;c.append(f[k])});
+  const b=el("button","red","Créer mon profil");b.style.marginTop="16px";
+  b.onclick=async()=>{
+    const nom=f.nom.value.trim(),prenom=f.prenom.value.trim(),pseudo=f.pseudo.value.trim();
+    if(!nom||!prenom||pseudo.length<2)return toast("Tous les champs sont requis (pseudo : 2 caractères min).");
+    const s=slug(nom)+"_"+slug(prenom);
+    try{
+      const bt=writeBatch(db);
+      bt.set(doc(db,"names",s),{uid});
+      bt.set(doc(db,"users",uid),{nom,prenom,slug:s});
+      bt.set(doc(db,"profiles",uid),{pseudo,banner:"t0"});
+      await bt.commit();profile={pseudo,banner:"t0"};listen();
+    }catch(e){toast("Ce nom et prénom sont déjà enregistrés ou la création a été refusée.")}
+  };
+  c.append(b);a.append(c);
+}
+
+/* ---------- abonnements ---------- */
+function listen(){
+  const sub=(ref,fn)=>onSnapshot(ref,fn,e=>console.warn(e.code));
+  sub(collection(db,"presence"),s=>{D.presence={};s.forEach(d=>D.presence[d.id]=d.data());render()});
+  sub(collection(db,"denons"),s=>{D.denons={};s.forEach(d=>D.denons[d.id]=d.data());render()});
+  sub(collection(db,"banners"),s=>{const l=[];s.forEach(d=>l.push({id:d.id,...d.data()}));BANNERS=l.length?l.sort((a,b)=>a.min-b.min):DEFAULT_BANNERS;render()});
+  sub(collection(db,"profiles"),s=>{D.profiles={};s.forEach(d=>D.profiles[d.id]=d.data());render()});
+  sub(doc(db,"slots",today+"_"+uid),s=>{D.slot=s.exists()?s.data():null;render()});
+  sub(doc(db,"codes",today+"_"+uid),s=>{D.code=s.exists()?s.data():null;render()});
+  sub(doc(db,"requests",today+"_"+uid),s=>{D.req=s.exists()?s.data():null;render()});
+  sub(doc(db,"plan","current"),s=>{if(s.exists()){try{setZones(JSON.parse(s.data().json))}catch(e){}}});
+  if(isAdmin)sub(query(collection(db,"requests"),where("status","==","pending")),async s=>{
+    D.pending=s.docs.map(d=>({id:d.id,...d.data()}));
+    for(const r of D.pending)if(!names[r.uid]){const u=await getDoc(doc(db,"users",r.uid)).catch(()=>null);names[r.uid]=u&&u.exists()?u.data().prenom+" "+u.data().nom:r.uid.slice(0,6)}
+    if(D.pending.length>lastPending){toast("Nouvelle demande de code.");try{if(Notification.permission==="granted")new Notification("Dénonce ton voisin",{body:"Demande de code d’accès"})}catch(e){}}
+    lastPending=D.pending.length;render();
+  });
+  if(isAdmin)try{Notification.requestPermission()}catch(e){}
+  render();
+}
+
+/* ---------- plan ---------- */
+function setZones(o){
+  const z=Array.isArray(o.zones)&&o.zones.length?o.zones:(o.rows&&o.cols&&o.seats?[{id:"z0",name:"Plateau importé",...o}]:null);
+  if(!z)return toast("Plan invalide.");
+  zones=z.map((x,i)=>({id:safe(x.id||"z"+i),name:x.name||"Plateau "+(i+1),date:"",rows:x.rows||4,cols:x.cols||8,seats:x.seats||{}}));
+  if(!zones.some(x=>x.id===activeId))activeId=zones[0].id;render();
+}
+function readFile(f){if(!f||!isAdmin)return;const r=new FileReader();r.onload=async e=>{try{const o=JSON.parse(e.target.result);setZones(o);await setDoc(doc(db,"plan","current"),{json:JSON.stringify({zones}),at:Date.now()})}catch(x){toast("Fichier illisible ou publication refusée.")}};r.readAsText(f)}
+$("#file").onchange=e=>{readFile(e.target.files[0]);e.target.value=""};
+addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>{e.preventDefault();readFile(e.dataTransfer.files[0])});
+
+/* ---------- code d'accès ---------- */
+const hasCode=()=>D.code&&D.code.day===today;
+function newCode(){const a=new Uint32Array(1);crypto.getRandomValues(a);return String(100000+a[0]%900000)}
+function grant(u){const e=new Date();e.setHours(23,59,59,0);return setDoc(doc(db,"codes",today+"_"+u),{uid:u,day:today,code:newCode(),expiresAt:e})}
+async function askCode(){try{await setDoc(doc(db,"requests",today+"_"+uid),{uid,day:today,status:"pending",at:serverTimestamp()})}catch(e){toast("Demande impossible.")}}
+
+/* ---------- logique du jeu ---------- */
+const pname=u=>(D.profiles[u]&&D.profiles[u].pseudo)||"?";
+const pid=(z,k,d=today)=>safe(d+"_"+z.id+"_"+k);
+const valid=d=>!D.presence[safe(d.day+"_"+d.zone+"_"+d.seat)];
+function scores(){
+  const P={},T={},get=u=>P[u]=P[u]||{uid:u,days:new Set(),den:0};
+  Object.values(D.presence).forEach(p=>{get(p.uid).days.add(p.day);if(p.day===today)T[p.uid]=(T[p.uid]||0)+5});
+  Object.values(D.denons).forEach(d=>{if(valid(d)){get(d.uid).den++;if(d.day===today)T[d.uid]=(T[d.uid]||0)+10}});
+  Object.values(P).forEach(s=>{s.pres=s.days.size;s.score=10*s.den+5*s.pres;s.today=T[s.uid]||0});
+  return Object.values(P);
+}
+const bannerFor=(id,pts)=>{const b=BANNERS.find(x=>x.id===id)||BANNERS[0];return b.min<=pts?b:BANNERS[0]};
+const nextBanner=pts=>BANNERS.find(b=>b.min>pts);
+const wall=()=>{const W={};Object.values(D.denons).filter(valid).forEach(d=>{const k=d.target.toLowerCase();W[k]=W[k]||{name:d.target,n:0};W[k].n++});return Object.values(W)};
+
+async function sit(z,k){
+  const id=pid(z,k);if(D.presence[id])return toast("Place déjà occupée.");
+  const b=writeBatch(db);
+  if(D.slot)b.delete(doc(db,"presence",D.slot.presenceId));
+  b.set(doc(db,"presence",id),{uid,zone:z.id,seat:k,day:today,at:serverTimestamp()});
+  b.set(doc(db,"slots",today+"_"+uid),{uid,day:today,presenceId:id});
+  try{await b.commit()}catch(e){toast("Impossible : place prise entre-temps ou accès non validé.")}
+}
+async function stand(){if(!D.slot)return;const b=writeBatch(db);b.delete(doc(db,"presence",D.slot.presenceId));b.delete(doc(db,"slots",today+"_"+uid));try{await b.commit()}catch(e){toast("Échec.")}}
+async function denounce(z,k,target){
+  try{await setDoc(doc(db,"denons",safe(today+"_"+z.id+"_"+k+"_"+uid)),{uid,zone:z.id,seat:k,day:today,target,at:serverTimestamp()});toast("Dénonciation enregistrée.")}
+  catch(e){toast("Refusée : place occupée, auto-dénonciation ou accès non valide.")}
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  if(!profile)return;
+  const a=$("#app");a.innerHTML="";
+  const sc=scores(),mine=sc.find(s=>s.uid===uid)||{score:0,den:0,pres:0,today:0};
+  const bn=bannerFor(profile.banner,mine.today);
+  const h=el("header"),l=el("div");l.append(el("div","kicker","Open space · édition délation"));const t=el("h1");t.innerHTML="Dénonce ton <span>voisin</span>";l.append(t);
+  const w=el("div","who");
+  w.append(el("span",bcls(bn),bn.label),el("b",null,profile.pseudo));
+  const pb=el("button",null,"Profil");pb.onclick=openProfile;w.append(pb);
+  if(isAdmin){const ab=el("button",null,"Bannières");ab.onclick=openBanners;w.append(ab)}
+  const pts=el("div","pts",String(mine.score));pts.append(el("small",null,mine.today+" pts aujourd’hui · "+mine.den+" dénonc."));w.append(pts);
+  h.append(l,w);a.append(h);
+
+  if(!hasCode()){
+    if(isAdmin){if(!granting){granting=true;grant(uid)}return}
+    const c=el("div","card");c.append(el("h2",null,"Code d’accès du jour"),el("p",null,"Sans code validé aujourd’hui, tu peux regarder mais pas te placer ni dénoncer."));
+    if(!D.req){const b=el("button","red","Demander mon code");b.onclick=askCode;c.append(b)}
+    else if(D.req.status==="pending")c.append(el("p",null,"Demande envoyée. En attente de validation…"));
+    else c.append(el("p",null,"Demande refusée pour aujourd’hui."));
+    a.append(c);return renderMain(a,true);
+  }
+  renderMain(a,false);
+}
+
+function renderMain(a,locked){
+  const lay=el("div","layout"),main=el("main"),side=el("aside","side");
+  if(!locked){const cb=el("div","sub","Accès validé · code du jour : "+D.code.code);main.append(cb)}
+  if(!zones.length){
+    const d=el("div","drop");d.append(el("p",null,isAdmin?"Dépose le plan des plateaux (.json) : il sera publié pour tout le monde.":"Le plan n’a pas encore été publié."));
+    if(isAdmin){const b=el("button","red","Choisir le plan");b.onclick=()=>$("#file").click();d.append(b)}main.append(d);
+  }else{
+    const tabs=el("div","tabs");
+    zones.forEach(z=>{const n=Object.values(D.presence).filter(p=>p.zone===z.id&&p.day===today).length;const tb=el("div","tab"+(z.id===activeId?" on":""),z.name);tb.append(el("b",null,String(n)));tb.onclick=()=>{activeId=z.id;render()};tabs.append(tb)});
+    if(isAdmin){const b=el("div","tab","Changer de plan");b.onclick=()=>$("#file").click();tabs.append(b)}
+    main.append(tabs);
+    const z=zones.find(x=>x.id===activeId)||zones[0],bd=el("div","board");bd.append(el("div","front","avant du plateau — "+z.name));
+    for(let r=0;r<z.rows;r++){
+      const row=el("div","row");row.append(el("div","rl",rowLetter(r)));
+      for(let c=0;c<z.cols;c++){
+        const k=r+"-"+c,sd=z.seats[k],s=el("div","seat");
+        if(!sd||!sd.active){s.classList.add("void");row.append(s);continue}
+        const o=D.presence[pid(z,k)],lbl=rowLetter(r)+(c+1);
+        if(o){s.classList.add(o.uid===uid?"mine":"taken");s.textContent=pname(o.uid)}
+        else{const d=Object.values(D.denons).find(x=>x.day===today&&x.zone===z.id&&x.seat===k);if(d){s.classList.add("flag");s.textContent=d.target;s.title="Dénoncé par "+pname(d.uid)}else s.textContent=lbl}
+        s.onclick=()=>locked?toast("Il te faut d’abord ton code du jour."):openSeat(z,k,lbl);
+        row.append(s);
+      }
+      bd.append(row);
+    }
+    main.append(bd);
+  }
+  main.append(Object.assign(el("div","rules"),{innerHTML:"<b>Règles.</b> Dénoncer une place vide : <b>+10 pts</b>. Chaque jour de présence : <b>+5 pts</b>. Si la personne dénoncée s’assoit à cette place dans la journée, la dénonciation est contestée. On ne peut pas prendre une place déjà occupée. Les bannières se débloquent avec les points du jour."}));
+
+  if(isAdmin){
+    const h2=el("h2",null,"Demandes de code"+(D.pending.length?" ("+D.pending.length+")":""));
+    const ul=el("ul","req"+(D.pending.length?" alert":""));
+    if(!D.pending.length)ul.append(el("li","empty","Aucune demande."));
+    D.pending.forEach(r=>{
+      const li=el("li");li.append(el("span","nm",names[r.uid]||"…"));
+      const ok=el("button","ok","Valider");ok.onclick=async()=>{await grant(r.uid);await updateDoc(doc(db,"requests",r.id),{status:"approved"})};
+      const no=el("button",null,"Refuser");no.onclick=()=>updateDoc(doc(db,"requests",r.id),{status:"denied"});
+      li.append(ok,no);ul.append(li);
+    });
+    side.append(h2,ul);
+  }
+  side.append(el("h2",null,"Classement"));
+  const lt=el("div","ltabs");[["score","Points"],["den","Délateurs"],["pres","Présence"],["wall","Mur des absents"]].forEach(([k,t])=>{const b=el("button",board===k?"on":"",t);b.onclick=()=>{board=k;render()};lt.append(b)});side.append(lt);
+  const ol=el("ol","rank");
+  let rows;
+  if(board==="wall")rows=wall().sort((x,y)=>y.n-x.n).map(w=>({name:w.name,v:w.n+"×"}));
+  else rows=scores().filter(s=>s[board]>0).sort((x,y)=>y[board]-x[board]).map(s=>{const bn=bannerFor((D.profiles[s.uid]||{}).banner,s.today);return{name:pname(s.uid),v:s[board],mine:s.uid===uid,b:bn}});
+  if(!rows.length)ol.append(el("li","empty","Personne pour l’instant."));
+  rows.slice(0,15).forEach((r,i)=>{const li=el("li",r.mine?"mine":"");li.append(el("span","n",String(i+1)),el("span","nm",r.name));if(r.b&&r.b.min>0)li.append(el("span",bcls(r.b),r.b.label));li.append(el("span","v",String(r.v)));ol.append(li)});
+  side.append(ol,el("footer",null,"Identifiant : "+uid));
+  lay.append(main,side);$("#app").append(lay);
+}
+
+/* ---------- feuilles ---------- */
+const close=()=>$("#overlay").innerHTML="";
+function sheet(build){const bg=el("div","sheet-bg");bg.onclick=e=>{if(e.target===bg)close()};const sh=el("div","sheet");build(sh);const x=el("div","act"),b=el("button",null,"Fermer");b.onclick=close;x.append(b);sh.append(x);bg.append(sh);$("#overlay").innerHTML="";$("#overlay").append(bg)}
+addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+
+function openSeat(z,k,lbl){
+  const o=D.presence[pid(z,k)];
+  sheet(sh=>{
+    sh.append(el("h3",null,"Place "+lbl),el("div","sub",z.name));
+    if(o&&o.uid===uid){sh.append(el("p",null,"Tu es installé ici."));const b=el("button",null,"Je me lève");b.onclick=()=>{stand();close()};sh.append(b)}
+    else if(o)sh.append(el("p",null,"Occupée par "+pname(o.uid)+". Impossible de prendre cette place."));
+    else{
+      const b=el("button",D.slot?"":"red",D.slot?"Changer de place pour ici":"Je m’assois ici");b.onclick=()=>{sit(z,k);close()};sh.append(b,el("hr"));
+      sh.append(el("div","sub","Place vide · qui aurait dû être là ?"));
+      const i=el("input");i.maxLength=30;i.placeholder="Nom du fuyard";i.value=(z.seats[k]&&z.seats[k].name)||"";sh.append(i);
+      const d=el("button","red","Dénoncer · +10 pts");d.style.marginTop="12px";d.disabled=!D.slot;
+      d.onclick=()=>{const v=i.value.trim();if(!v)return toast("Indique un nom.");denounce(z,k,v);close()};sh.append(d);
+      if(!D.slot)sh.append(el("div","sub","Installe-toi d’abord pour pouvoir dénoncer."));
+    }
+  });
+}
+function openBanners(){
+  sheet(sh=>{
+    sh.append(el("h3",null,"Bannières"),el("div","sub","Points du jour requis pour débloquer"));
+    BANNERS.forEach(b=>{
+      const r=el("div","act");r.style.alignItems="center";r.append(el("span",bcls(b),b.label),el("span","sub",b.min+" pts"));
+      const x=el("button",null,"Supprimer");x.style.marginLeft="auto";
+      x.onclick=async()=>{try{await deleteDoc(doc(db,"banners",b.id));close();openBanners()}catch(e){toast("Refusé.")}};
+      if(BANNERS!==DEFAULT_BANNERS)r.append(x);sh.append(r);
+    });
+    if(BANNERS===DEFAULT_BANNERS){
+      const seed=el("button",null,"Rendre ces bannières modifiables");seed.style.marginTop="10px";
+      seed.onclick=async()=>{try{for(const b of DEFAULT_BANNERS)await setDoc(doc(db,"banners",b.id),{label:b.label,min:b.min});close()}catch(e){toast("Refusé.")}};
+      sh.append(seed);
+    }
+    sh.append(el("hr"),el("div","sub","Nouvelle bannière"));
+    const l=el("input");l.maxLength=30;l.placeholder="Nom (ex : Taupe du 3e étage)";
+    const m=el("input");m.type="number";m.min=0;m.placeholder="Points du jour requis";m.style.marginTop="8px";
+    const a=el("button","red","Ajouter");a.style.marginTop="12px";
+    a.onclick=async()=>{const t=l.value.trim(),p=parseInt(m.value,10);if(!t||isNaN(p)||p<0)return toast("Nom et points requis.");
+      try{if(BANNERS===DEFAULT_BANNERS)for(const b of DEFAULT_BANNERS)await setDoc(doc(db,"banners",b.id),{label:b.label,min:b.min});
+        await setDoc(doc(db,"banners","b"+Date.now()),{label:t,min:p});close();toast("Bannière ajoutée.")}catch(e){toast("Refusé.")}};
+    sh.append(l,m,a);
+  });
+}
+function openProfile(){
+  sheet(sh=>{
+    sh.append(el("h3",null,"Mon profil"),el("div","sub","Pseudo affiché"));
+    const i=el("input");i.maxLength=20;i.value=profile.pseudo;sh.append(i,el("div","sub","Bannière (selon tes points du jour)"));
+    const mine=(scores().find(s=>s.uid===uid)||{today:0}).today,sel=el("select");
+    BANNERS.forEach(b=>{const o=el("option",null,b.label+(b.min>mine?" — "+b.min+" pts":""));o.value=b.id;o.disabled=b.min>mine;if(b.id===profile.banner)o.selected=true;sel.append(o)});sh.append(sel);
+    const s=el("button","red","Enregistrer");s.style.marginTop="12px";
+    s.onclick=async()=>{const p=i.value.trim();if(p.length<2)return toast("Pseudo trop court.");try{await setDoc(doc(db,"profiles",uid),{pseudo:p,banner:sel.value});profile={pseudo:p,banner:sel.value};close()}catch(e){toast("Refusé.")}};
+    sh.append(s);
+  });
+}
+}
+</script>
+</body>
+</html>
