@@ -166,10 +166,12 @@ function grant(u){const e=new Date();e.setHours(23,59,59,0);return setDoc(doc(db
 async function askCode(){try{await setDoc(doc(db,"requests",today+"_"+uid),{uid,day:today,status:"pending",at:serverTimestamp()})}catch(e){toast("Demande impossible.")}}
 
 /* ---------- logique du jeu ---------- */
-const fullName=u=>D.dir[u]?D.dir[u].prenom+" "+D.dir[u].nom.toUpperCase():"?";
+const slugOf=u=>slug(D.dir[u].nom)+"_"+slug(D.dir[u].prenom);
+const uidOfSlug=t=>Object.keys(D.dir).find(u=>slugOf(u)===t);
+const targetName=d=>{const u=uidOfSlug(d.target);return u?pname(u):d.label};
 const pname=u=>(D.profiles[u]&&D.profiles[u].pseudo)||"?";
 const pid=(z,k,d=today)=>safe(d+"_"+z.id+"_"+k);
-const valid=d=>!Object.values(D.presence).some(p=>p.uid===d.target&&p.day===d.day);
+const valid=d=>!Object.values(D.presence).some(p=>p.day===d.day&&D.dir[p.uid]&&slugOf(p.uid)===d.target);
 function scores(){
   const P={},T={},get=u=>P[u]=P[u]||{uid:u,days:new Set(),den:0};
   Object.values(D.presence).forEach(p=>{get(p.uid).days.add(p.day);if(p.day===today)T[p.uid]=(T[p.uid]||0)+5});
@@ -179,7 +181,7 @@ function scores(){
 }
 const bannerFor=(id,pts)=>{const b=BANNERS.find(x=>x.id===id)||BANNERS[0];return b.min<=pts?b:BANNERS[0]};
 const nextBanner=pts=>BANNERS.find(b=>b.min>pts);
-const wall=()=>{const W={};Object.values(D.denons).filter(valid).forEach(d=>{const k=d.target;W[k]=W[k]||{name:pname(d.target),n:0};W[k].n++});return Object.values(W)};
+const wall=()=>{const W={};Object.values(D.denons).filter(valid).forEach(d=>{const k=d.target;W[k]=W[k]||{name:targetName(d),n:0};W[k].n++});return Object.values(W)};
 
 async function sit(z,k){
   const id=pid(z,k);if(D.presence[id])return toast("Place déjà occupée.");
@@ -190,9 +192,9 @@ async function sit(z,k){
   try{await b.commit()}catch(e){toast("Impossible : place prise entre-temps ou accès non validé.")}
 }
 async function stand(){if(!D.slot)return;const b=writeBatch(db);b.delete(doc(db,"presence",D.slot.presenceId));b.delete(doc(db,"slots",today+"_"+uid));try{await b.commit()}catch(e){toast("Échec.")}}
-async function denounce(z,k,target){
-  try{await setDoc(doc(db,"denons",safe(today+"_"+target+"_"+uid)),{uid,zone:z.id,seat:k,day:today,target,at:serverTimestamp()});toast("Dénonciation enregistrée.")}
-  catch(e){toast("Refusée : cette personne est déjà là, déjà dénoncée par toi, ou accès non valide.")}
+async function denounce(z,k,target,label){
+  try{await setDoc(doc(db,"denons",safe(today+"_"+target+"_"+uid)),{uid,zone:z.id,seat:k,day:today,target,label,at:serverTimestamp()});toast("Dénonciation enregistrée.")}
+  catch(e){toast("Refusée : cette personne est déjà là, déjà dénoncée par toi aujourd’hui, ou accès non valide.")}
 }
 
 /* ---------- rendu ---------- */
@@ -239,7 +241,7 @@ function renderMain(a,locked){
         if(!sd||!sd.active){s.classList.add("void");row.append(s);continue}
         const o=D.presence[pid(z,k)],lbl=rowLetter(r)+(c+1);
         if(o){s.classList.add(o.uid===uid?"mine":"taken");s.textContent=pname(o.uid)}
-        else{const d=Object.values(D.denons).find(x=>x.day===today&&x.zone===z.id&&x.seat===k&&valid(x));if(d){s.classList.add("flag");s.textContent=pname(d.target);s.title="Dénoncé par "+pname(d.uid)}else s.textContent=lbl}
+        else{const d=Object.values(D.denons).find(x=>x.day===today&&x.zone===z.id&&x.seat===k&&valid(x));if(d){s.classList.add("flag");s.textContent=targetName(d);s.title="Dénoncé par "+pname(d.uid)}else s.textContent=lbl}
         s.onclick=()=>locked?toast("Il te faut d’abord ton code du jour."):openSeat(z,k,lbl);
         row.append(s);
       }
@@ -288,15 +290,34 @@ function openSeat(z,k,lbl){
       const b=el("button",D.slot?"":"red",D.slot?"Changer de place pour ici":"Je m’assois ici");b.onclick=()=>{sit(z,k);close()};sh.append(b,el("hr"));
       sh.append(el("div","sub","Place vide · qui aurait dû être là ?"));
       const here=new Set(Object.values(D.presence).filter(p=>p.day===today).map(p=>p.uid));
-      const done=new Set(Object.values(D.denons).filter(x=>x.uid===uid&&x.day===today).map(x=>x.target));
-      const cand=Object.keys(D.dir).filter(u=>u!==uid&&!here.has(u)&&!done.has(u)).sort((x,y)=>fullName(x).localeCompare(fullName(y)));
-      const sel=el("select");
-      const o0=el("option",null,cand.length?"Choisir une personne absente…":"Personne à dénoncer pour l’instant");o0.value="";sel.append(o0);
-      const hint=((z.seats[k]&&z.seats[k].name)||"").toLowerCase();
-      cand.forEach(u=>{const o=el("option",null,fullName(u)+" — "+pname(u));o.value=u;if(hint&&(hint===(D.dir[u].prenom+" "+D.dir[u].nom).toLowerCase()||hint===(D.dir[u].nom+" "+D.dir[u].prenom).toLowerCase()))o.selected=true;sel.append(o)});
-      sh.append(sel,el("div","sub","Seules les personnes inscrites et pas encore arrivées aujourd’hui sont listées."));
-      const d=el("button","red","Dénoncer · +10 pts");d.style.marginTop="12px";d.disabled=!D.slot;
-      d.onclick=()=>{if(!sel.value)return toast("Choisis une personne.");denounce(z,k,sel.value);close()};sh.append(d);
+      const pi=el("input");pi.placeholder="Prénom";pi.maxLength=40;
+      const ni=el("input");ni.placeholder="Nom";ni.maxLength=40;ni.style.marginTop="8px";
+      const sg=el("div"),info=el("div","sub");
+      const d=el("button","red","Dénoncer · +10 pts");d.style.marginTop="12px";
+      const resolve=()=>{
+        const p=pi.value.trim(),n=ni.value.trim();if(!slug(p)||!slug(n))return null;
+        const s1=slug(n)+"_"+slug(p),s2=slug(p)+"_"+slug(n),ks=Object.keys(D.dir);
+        const u=ks.find(x=>slugOf(x)===s1)||ks.find(x=>slugOf(x)===s2);
+        return u?{target:slugOf(u),label:D.dir[u].prenom+" "+D.dir[u].nom,uid:u}:{target:s1,label:p+" "+n,uid:null};
+      };
+      const upd=()=>{
+        sg.innerHTML="";
+        const q=slug(pi.value+" "+ni.value);
+        if(q)Object.keys(D.dir).filter(u=>u!==uid&&(slug(D.dir[u].prenom+" "+D.dir[u].nom).includes(q)||slug(D.dir[u].nom+" "+D.dir[u].prenom).includes(q))).slice(0,4).forEach(u=>{
+          const b=el("button",null,D.dir[u].prenom+" "+D.dir[u].nom.toUpperCase());b.style.cssText="margin:6px 6px 0 0;padding:4px 8px;font-size:12px";
+          b.onclick=()=>{pi.value=D.dir[u].prenom;ni.value=D.dir[u].nom;upd()};sg.append(b)});
+        const r=resolve();let ok=!!D.slot&&!!r,msg="Saisis le prénom et le nom.";
+        if(r){
+          if(r.uid===uid){ok=false;msg="Tu ne peux pas te dénoncer toi-même."}
+          else if(r.uid&&here.has(r.uid)){ok=false;msg=r.label+" est déjà présent(e) : dénonciation impossible."}
+          else if(Object.values(D.denons).some(x=>x.uid===uid&&x.day===today&&x.target===r.target)){ok=false;msg="Déjà dénoncé(e) par toi aujourd’hui."}
+          else msg=r.uid?"Correspond à "+r.label+" ("+pname(r.uid)+")."+" Compte si la personne reste absente.":"Personne non inscrite : dénoncée sous le nom « "+r.label+" ». Compte si elle reste absente.";
+        }
+        info.textContent=msg;d.disabled=!ok;
+      };
+      pi.oninput=upd;ni.oninput=upd;
+      d.onclick=()=>{const r=resolve();if(!r)return;denounce(z,k,r.target,r.label);close()};
+      sh.append(pi,ni,sg,info,d);upd();
       if(!D.slot)sh.append(el("div","sub","Installe-toi d’abord pour pouvoir dénoncer."));
     }
   });
