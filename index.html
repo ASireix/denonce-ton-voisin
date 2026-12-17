@@ -86,7 +86,7 @@ else boot();
 function boot(){
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 let uid=null,isAdmin=false,profile=null,zones=[],activeId=null,board="score";
-const D={presence:{},denons:{},profiles:{},slot:null,code:null,req:null,pending:[]};
+const D={dir:{},presence:{},denons:{},profiles:{},slot:null,code:null,req:null,pending:[]};
 const names={};let started=false,lastPending=0,granting=false;
 
 onAuthStateChanged(auth,async u=>{if(!u){await signInAnonymously(auth);return}uid=u.uid;if(!started){started=true;await init()}});
@@ -95,6 +95,8 @@ async function init(){
   const reg=await getDoc(doc(db,"users",uid)).catch(()=>null);
   isAdmin=!!(reg&&reg.exists()&&reg.data().admin===true);
   if(!reg||!reg.exists())return renderRegister();
+  const dr=await getDoc(doc(db,"directory",uid)).catch(()=>null);
+  if(dr&&!dr.exists())await setDoc(doc(db,"directory",uid),{nom:reg.data().nom,prenom:reg.data().prenom}).catch(()=>{});
   const p=await getDoc(doc(db,"profiles",uid)).catch(()=>null);
   profile=p&&p.exists()?p.data():null;
   if(!profile)return renderRegister();
@@ -116,6 +118,7 @@ function renderRegister(){
       const bt=writeBatch(db);
       bt.set(doc(db,"names",s),{uid});
       bt.set(doc(db,"users",uid),{nom,prenom,slug:s});
+      bt.set(doc(db,"directory",uid),{nom,prenom});
       bt.set(doc(db,"profiles",uid),{pseudo,banner:"t0"});
       await bt.commit();profile={pseudo,banner:"t0"};listen();
     }catch(e){toast("Ce nom et prénom sont déjà enregistrés ou la création a été refusée.")}
@@ -129,6 +132,7 @@ function listen(){
   sub(collection(db,"presence"),s=>{D.presence={};s.forEach(d=>D.presence[d.id]=d.data());render()});
   sub(collection(db,"denons"),s=>{D.denons={};s.forEach(d=>D.denons[d.id]=d.data());render()});
   sub(collection(db,"banners"),s=>{const l=[];s.forEach(d=>l.push({id:d.id,...d.data()}));BANNERS=l.length?l.sort((a,b)=>a.min-b.min):DEFAULT_BANNERS;render()});
+  sub(collection(db,"directory"),s=>{D.dir={};s.forEach(d=>D.dir[d.id]=d.data());render()});
   sub(collection(db,"profiles"),s=>{D.profiles={};s.forEach(d=>D.profiles[d.id]=d.data());render()});
   sub(doc(db,"slots",today+"_"+uid),s=>{D.slot=s.exists()?s.data():null;render()});
   sub(doc(db,"codes",today+"_"+uid),s=>{D.code=s.exists()?s.data():null;render()});
@@ -162,9 +166,10 @@ function grant(u){const e=new Date();e.setHours(23,59,59,0);return setDoc(doc(db
 async function askCode(){try{await setDoc(doc(db,"requests",today+"_"+uid),{uid,day:today,status:"pending",at:serverTimestamp()})}catch(e){toast("Demande impossible.")}}
 
 /* ---------- logique du jeu ---------- */
+const fullName=u=>D.dir[u]?D.dir[u].prenom+" "+D.dir[u].nom.toUpperCase():"?";
 const pname=u=>(D.profiles[u]&&D.profiles[u].pseudo)||"?";
 const pid=(z,k,d=today)=>safe(d+"_"+z.id+"_"+k);
-const valid=d=>!D.presence[safe(d.day+"_"+d.zone+"_"+d.seat)];
+const valid=d=>!Object.values(D.presence).some(p=>p.uid===d.target&&p.day===d.day);
 function scores(){
   const P={},T={},get=u=>P[u]=P[u]||{uid:u,days:new Set(),den:0};
   Object.values(D.presence).forEach(p=>{get(p.uid).days.add(p.day);if(p.day===today)T[p.uid]=(T[p.uid]||0)+5});
@@ -174,7 +179,7 @@ function scores(){
 }
 const bannerFor=(id,pts)=>{const b=BANNERS.find(x=>x.id===id)||BANNERS[0];return b.min<=pts?b:BANNERS[0]};
 const nextBanner=pts=>BANNERS.find(b=>b.min>pts);
-const wall=()=>{const W={};Object.values(D.denons).filter(valid).forEach(d=>{const k=d.target.toLowerCase();W[k]=W[k]||{name:d.target,n:0};W[k].n++});return Object.values(W)};
+const wall=()=>{const W={};Object.values(D.denons).filter(valid).forEach(d=>{const k=d.target;W[k]=W[k]||{name:pname(d.target),n:0};W[k].n++});return Object.values(W)};
 
 async function sit(z,k){
   const id=pid(z,k);if(D.presence[id])return toast("Place déjà occupée.");
@@ -186,8 +191,8 @@ async function sit(z,k){
 }
 async function stand(){if(!D.slot)return;const b=writeBatch(db);b.delete(doc(db,"presence",D.slot.presenceId));b.delete(doc(db,"slots",today+"_"+uid));try{await b.commit()}catch(e){toast("Échec.")}}
 async function denounce(z,k,target){
-  try{await setDoc(doc(db,"denons",safe(today+"_"+z.id+"_"+k+"_"+uid)),{uid,zone:z.id,seat:k,day:today,target,at:serverTimestamp()});toast("Dénonciation enregistrée.")}
-  catch(e){toast("Refusée : place occupée, auto-dénonciation ou accès non valide.")}
+  try{await setDoc(doc(db,"denons",safe(today+"_"+target+"_"+uid)),{uid,zone:z.id,seat:k,day:today,target,at:serverTimestamp()});toast("Dénonciation enregistrée.")}
+  catch(e){toast("Refusée : cette personne est déjà là, déjà dénoncée par toi, ou accès non valide.")}
 }
 
 /* ---------- rendu ---------- */
@@ -234,7 +239,7 @@ function renderMain(a,locked){
         if(!sd||!sd.active){s.classList.add("void");row.append(s);continue}
         const o=D.presence[pid(z,k)],lbl=rowLetter(r)+(c+1);
         if(o){s.classList.add(o.uid===uid?"mine":"taken");s.textContent=pname(o.uid)}
-        else{const d=Object.values(D.denons).find(x=>x.day===today&&x.zone===z.id&&x.seat===k);if(d){s.classList.add("flag");s.textContent=d.target;s.title="Dénoncé par "+pname(d.uid)}else s.textContent=lbl}
+        else{const d=Object.values(D.denons).find(x=>x.day===today&&x.zone===z.id&&x.seat===k&&valid(x));if(d){s.classList.add("flag");s.textContent=pname(d.target);s.title="Dénoncé par "+pname(d.uid)}else s.textContent=lbl}
         s.onclick=()=>locked?toast("Il te faut d’abord ton code du jour."):openSeat(z,k,lbl);
         row.append(s);
       }
@@ -282,9 +287,16 @@ function openSeat(z,k,lbl){
     else{
       const b=el("button",D.slot?"":"red",D.slot?"Changer de place pour ici":"Je m’assois ici");b.onclick=()=>{sit(z,k);close()};sh.append(b,el("hr"));
       sh.append(el("div","sub","Place vide · qui aurait dû être là ?"));
-      const i=el("input");i.maxLength=30;i.placeholder="Nom du fuyard";i.value=(z.seats[k]&&z.seats[k].name)||"";sh.append(i);
+      const here=new Set(Object.values(D.presence).filter(p=>p.day===today).map(p=>p.uid));
+      const done=new Set(Object.values(D.denons).filter(x=>x.uid===uid&&x.day===today).map(x=>x.target));
+      const cand=Object.keys(D.dir).filter(u=>u!==uid&&!here.has(u)&&!done.has(u)).sort((x,y)=>fullName(x).localeCompare(fullName(y)));
+      const sel=el("select");
+      const o0=el("option",null,cand.length?"Choisir une personne absente…":"Personne à dénoncer pour l’instant");o0.value="";sel.append(o0);
+      const hint=((z.seats[k]&&z.seats[k].name)||"").toLowerCase();
+      cand.forEach(u=>{const o=el("option",null,fullName(u)+" — "+pname(u));o.value=u;if(hint&&(hint===(D.dir[u].prenom+" "+D.dir[u].nom).toLowerCase()||hint===(D.dir[u].nom+" "+D.dir[u].prenom).toLowerCase()))o.selected=true;sel.append(o)});
+      sh.append(sel,el("div","sub","Seules les personnes inscrites et pas encore arrivées aujourd’hui sont listées."));
       const d=el("button","red","Dénoncer · +10 pts");d.style.marginTop="12px";d.disabled=!D.slot;
-      d.onclick=()=>{const v=i.value.trim();if(!v)return toast("Indique un nom.");denounce(z,k,v);close()};sh.append(d);
+      d.onclick=()=>{if(!sel.value)return toast("Choisis une personne.");denounce(z,k,sel.value);close()};sh.append(d);
       if(!D.slot)sh.append(el("div","sub","Installe-toi d’abord pour pouvoir dénoncer."));
     }
   });
