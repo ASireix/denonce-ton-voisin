@@ -194,20 +194,20 @@ async function sit(z,k){
 async function freeSeat(z,k){
   const id=pid(z,k),o=D.presence[id];if(!o)return;
   const b=writeBatch(db);b.delete(doc(db,"presence",id));b.delete(doc(db,"slots",o.day+"_"+o.uid));
-  try{await b.commit();toast("Place libérée.")}catch(e){toast("Refusé : republie les règles Firestore.")}
+  try{await b.commit();toast("Place libérée.")}catch(e){console.error(e);toast("Refusé ("+(e.code||"erreur")+") : republie les règles Firestore.")}
 }
 async function freeAll(){
   const list=Object.entries(D.presence).filter(([,p])=>p.day===today);
   if(!list.length)return toast("Aucune place occupée aujourd’hui.");
   if(!confirm("Libérer les "+list.length+" places occupées aujourd’hui, tous plateaux confondus ?"))return;
   try{
-    for(let i=0;i<list.length;i+=200){
+    for(let i=0;i<list.length;i+=8){
       const b=writeBatch(db);
-      list.slice(i,i+200).forEach(([id,p])=>{b.delete(doc(db,"presence",id));b.delete(doc(db,"slots",p.day+"_"+p.uid))});
+      list.slice(i,i+8).forEach(([id,p])=>{b.delete(doc(db,"presence",id));b.delete(doc(db,"slots",p.day+"_"+p.uid))});
       await b.commit();
     }
     toast("Toutes les places sont libérées.");
-  }catch(e){toast("Échec partiel ou refusé : republie les règles Firestore.")}
+  }catch(e){console.error(e);toast("Échec ("+(e.code||"erreur")+") : republie les règles Firestore.")}
 }
 async function stand(){if(!D.slot)return;const b=writeBatch(db);b.delete(doc(db,"presence",D.slot.presenceId));b.delete(doc(db,"slots",today+"_"+uid));try{await b.commit()}catch(e){toast("Échec.")}}
 async function denounce(z,k,target,label){
@@ -302,7 +302,7 @@ function openSeat(z,k,lbl){
   const o=D.presence[pid(z,k)];
   sheet(sh=>{
     sh.append(el("h3",null,"Place "+lbl),el("div","sub",z.name));
-    if(o&&o.uid===uid){sh.append(el("p",null,"Tu es installé ici."));const b=el("button",null,"Je me lève");b.onclick=()=>{stand();close()};sh.append(b)}
+    if(o&&o.uid===uid){sh.append(el("p",null,"Tu es installé ici."));const b=el("button",null,"Je me lève");b.onclick=()=>{stand();close()};sh.append(b);if(isAdmin){const f=el("button","red","Libérer cette place (admin)");f.style.marginLeft="8px";f.onclick=()=>{freeSeat(z,k);close()};sh.append(f)}}
     else if(o){sh.append(el("p",null,"Occupée par "+pname(o.uid)+". Impossible de prendre cette place."));if(isAdmin){const f=el("button","red","Libérer cette place (admin)");f.onclick=()=>{freeSeat(z,k);close()};sh.append(f)}}
     else{
       const b=el("button",D.slot?"":"red",D.slot?"Changer de place pour ici":"Je m’assois ici");b.onclick=()=>{sit(z,k);close()};sh.append(b,el("hr"));
